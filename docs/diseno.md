@@ -19,13 +19,14 @@ arquitectura cliente-servidor web en capas (MVC reactivo con Livewire), implemen
 **Diagrama de arquitectura:**
 
 ![Diagrama de arquitectura en capas](arquitectura.png)
+
 **Capas:**
 
 - **Presentación (cliente web):** plantillas Blade con Bootstrap 5 y Chart.js para indicadores (ingresos vs. egresos, formas de pago contado/crédito, métricas operativas). El navegador envía interacciones asíncronas (HTTP/AJAX) gestionadas por Livewire.
 - **Aplicación y lógica de negocio (servidor Laravel 12):** enrutamiento, middleware de autenticación y control de acceso por roles (`admin`, `vendedor`, `deposito`) y componentes Livewire (paneles, ventas, compras, productos, clientes, proveedores, usuarios, deudas a proveedores y deudores). Cada componente coordina validaciones, cálculos (totales, saldos pendientes, entregas parciales) y eventos de interfaz sin recargar la página.
 - **Acceso a datos y persistencia:** Eloquent ORM y `DB::transaction()` para garantizar atomicidad en operaciones críticas (registrar o anular ventas y compras, actualizar stock, registrar entregas parciales a crédito), persistiendo en MySQL/MariaDB.
 
-**Justificación:** [por qué se eligió este estilo para este proyecto]
+**Justificación:** 
 
 - **Separación de responsabilidades:** aísla la presentación, las reglas de cada módulo (Livewire) y la persistencia (Eloquent), lo que facilita el mantenimiento y la incorporación de nuevos módulos, como cuentas por cobrar y por pagar con entregas parciales.
 - **Agilidad operativa sin SPA separada:** permite flujos rápidos en caja, compra, consulta de stock y registro de abonos mediante actualizaciones parciales del DOM, evitando mantener un frontend independiente (React/Vue) y una API aparte para un sistema de alcance unificado.
@@ -35,6 +36,7 @@ arquitectura cliente-servidor web en capas (MVC reactivo con Livewire), implemen
 ## 2. Diagrama de clases de diseño
 
 ![Diagrama de clases de diseño](diagrama-clases.png)
+
 El diagrama representa la estructura orientada a objetos del sistema en Laravel 12 y Livewire: entidades del dominio, atributos, operaciones orientadas a la implementación y relaciones. Enfatiza las responsabilidades de cada clase y las reglas de negocio de inventario, transacciones y pagos a crédito.
 
 **Clases principales:**
