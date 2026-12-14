@@ -162,50 +162,103 @@ El componente Livewire consulta el estado de la operación y la suma de entregas
 
 ## 5. Diseño de interfaz de usuario
 
-**[Nombre de la pantalla] — alta fidelidad:**
+Las pantallas corresponden al **prototipo navegable y funcional** del sistema (Blade + Livewire + Bootstrap 5). Cada una responde a un caso de uso: registrar venta, consultar ventas del día, gestionar clientes, consultar historial y administrar usuarios.
 
-`[Insertar imagen o enlace a prototipo navegable: diagramas/ui-pantalla1.png]`
+**Registrar una venta — carga de productos y total en tiempo real:**
 
-**Prototipo navegable (si aplica):** [enlace a Figma / similar]
+![Pantalla de carga de una venta](ui-cargar-venta.png)
+
+**Confirmación de venta — aparece un ícono de confirmación y el sistema queda limpio para una nueva venta:**
+
+![Confirmación de venta registrada](ui-venta-confirmada.png)
+
+**Panel de resumen de ventas del día:**
+
+![Panel de ventas del día](ui-panel-ventas.png)
+
+**Registro de clientes:**
+
+![Registro de clientes](ui-clientes.png)
+
+**Historial de ventas:**
+
+![Historial de ventas](ui-historial-ventas.png)
+
+**Detalle de cada venta — se consulta en un modal:**
+
+![Detalle de una venta](ui-detalle-venta.png)
+
+**Registro de usuarios — cada usuario tiene un nivel que determina qué puede hacer en el sistema:**
+
+![Registro de usuarios](ui-usuarios.png)
+
+**Pantalla de inicio:**
+
+![Pantalla de inicio](ui-inicio.png)
+
+**Prototipo navegable:** el propio sistema en funcionamiento (Laravel 12 + Livewire) es el prototipo navegable.
 
 ---
+
 
 ## 6. Patrones de diseño aplicados
 
 | Patrón | Dónde se aplica | Por qué |
 |---|---|---|
-| [ej. MVC] | [módulo o capa] | [beneficio que aporta] |
-| [ej. Repository] | [módulo o capa] | [beneficio que aporta] |
+| MVC adaptado con componentes Livewire | Toda la estructura de Laravel 12: rutas/controladores o vistas Blade, componentes Livewire y modelos Eloquent | Separa la presentación (Blade + Bootstrap 5) de la lógica y la persistencia, y permite actualizar partes de la interfaz sin recargar la página |
+| Active Record (Eloquent ORM) | Clases de modelo: `User`, `Cliente`, `Proveedor`, `Producto`, `CabeceraVenta`, `DetalleVenta`, `CabeceraCompra`, `DetalleCompra` y entregas parciales | Mapea cada tabla a una clase PHP con sus relaciones (`hasMany`, `belongsTo`) y consultas de forma directa y expresiva |
+| Unit of Work / transacción atómica | Registro de ventas y compras (cabecera + detalles + stock), anulaciones y entregas parciales, con `DB::transaction()` | Todo el conjunto de cambios se confirma o se revierte en bloque, evitando stock desfasado o registros incompletos |
+| Observer / reactividad por eventos | Hooks de Livewire (`updated...`) y eventos de interfaz como `mostrar-alerta`; refresco de tablas, saldos y gráficos | Desacopla las reacciones de la interfaz (alertas, recálculo, cierre de modales) del flujo principal de guardado |
+| Soft Delete / estado lógico | Campo `estado` en catálogos y registros transaccionales | Conserva la trazabilidad histórica, contable y de auditoría en lugar de borrar filas |
+| Guard / Middleware (RBAC) | Acceso a rutas y módulos según la sesión y el rol (`admin`, `vendedor`, `deposito`) | Restringe acciones sensibles a los perfiles autorizados y protege la integridad operativa |
 
 ---
+
+
 
 ## 7. Diagrama de despliegue
 
-`[Insertar imagen: diagramas/despliegue.png]`
+![Diagrama de despliegue](despliegue.png)
 
-[Descripción de la infraestructura: servidores, servicios, dispositivos cliente y cómo se conectan.]
+**Nodos cliente:** equipos de escritorio, notebooks o móviles con un navegador moderno (HTML5, CSS3/Bootstrap 5, JavaScript y Chart.js). Acceden por HTTP/HTTPS y no requieren instalar software en cada terminal.
+
+**Servidor de aplicación:** aloja el código de Laravel 12, los componentes Livewire, las reglas de autenticación/roles y los recursos compilados, servido por un servidor web con PHP (Apache o Nginx), en entorno local de desarrollo o en un servidor web/VPS en producción. Procesa las solicitudes, aplica validaciones, coordina transacciones y devuelve las respuestas renderizadas o las actualizaciones de estado de Livewire.
+
+**Servidor de base de datos:** MySQL/MariaDB, con los catálogos, usuarios, ventas, compras, detalles, movimientos de stock y registros de crédito. Se comunica con el servidor de aplicación por TCP/IP mediante PDO y Eloquent ORM.
 
 ---
+
+
 
 ## 8. Plan de pruebas
 
 | Tipo de prueba | Alcance | Criterio de éxito |
 |---|---|---|
-| Pruebas unitarias | [ej. lógica de negocio en el backend] | [ej. cobertura mínima del 70%] |
-| Pruebas de integración | [ej. API ↔ base de datos] | [ej. todos los endpoints responden lo esperado] |
-| Pruebas de aceptación | [ej. flujos principales con el usuario real] | [ej. el usuario valida cada caso de uso principal] |
+| Pruebas unitarias | Cálculo de subtotales y totales, validación de montos positivos, cálculo de saldos pendientes en créditos, verificación de roles y control de desbordamiento en códigos de producto | Todas las reglas aisladas devuelven el resultado esperado |
+| Pruebas de integración | Componentes Livewire + modelos Eloquent + base de datos dentro de `DB::transaction()`: ventas y compras con actualización de stock, anulaciones (`estado = 0`) y entregas parciales | Stock, montos en cabeceras/detalles y saldos de crédito coinciden exactamente tras cada transacción o anulación |
+| Pruebas de aceptación | Flujos completos desde el navegador: inicio de sesión, acceso por rol, carga de ventas y compras, paneles y gráficos en Gs, manejo de errores y stock insuficiente | El usuario valida cada caso de uso principal; sin errores críticos en autenticación, ventas, compras, inventario, paneles y créditos |
+
+**Escenarios críticos:**
+
+- Ventas y compras al contado y a crédito: totales correctos y stock actualizado de inmediato.
+- Control de excepciones: vender sin stock suficiente o registrar una entrega mayor al saldo debe rechazarse con rollback completo.
+- Anulación y borrado lógico: devolución del stock cuando corresponda y preservación del historial.
+- Permisos y reactividad: acceso restringido según el rol y actualización fluida de tablas, totales y gráficos.
+
+**Criterios generales de éxito:** cero errores críticos en los flujos principales; integridad de datos del 100 %; ningún dato inválido o saldo excedido se guarda en la base, con mensajes claros al usuario.
 
 ---
+
 
 ## 9. Stack tecnológico final
 
 | Componente | Tecnología confirmada | Justificación final |
 |---|---|---|
-| Lenguaje de programación | [tecnología] | [justificación] |
-| Framework | [tecnología] | [justificación] |
-| Base de datos | [tecnología] | [justificación] |
-| Otras herramientas | [ej. control de versiones, CI/CD, hosting] | [justificación] |
+| Lenguaje de programación | PHP | Lenguaje de Laravel; maduro y muy extendido, con hosting económico y disponible |
+| Framework | Laravel 12 + Livewire + Blade | Ruteo, autenticación con roles, validaciones y transacciones (`DB::transaction()`) en una estructura clara; Livewire da interfaz reactiva sin mantener una SPA ni una API separada |
+| Base de datos | MySQL/MariaDB + Eloquent ORM | Motor relacional con claves foráneas e integridad transaccional para stock, ventas y cuentas a crédito |
+| Interfaz y gráficos | Bootstrap 5 + Chart.js | Diseño adaptable, tablas, formularios y modales; gráficos de ingresos vs. egresos y contado vs. crédito |
+| Otras herramientas | Apache/Nginx, MySQL Workbench, Draw.io, Git/GitHub y GitHub Pages | Servidor web compatible con PHP; modelado EER y diagramas UML; control de versiones y publicación de la documentación |
 
 ---
 
-[← Anterior: Análisis](analisis.md)
