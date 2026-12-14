@@ -13,21 +13,42 @@ layout: default
 
 ## 1. Arquitectura del sistema
 
-**Estilo arquitectónico elegido:** [ej. Arquitectura en capas / Cliente-servidor / Microservicios]
+**Estilo arquitectónico elegido:** 
+arquitectura cliente-servidor web en capas (MVC reactivo con Livewire), implementada sobre Laravel 12 y MySQL/MariaDB.
 
 **Diagrama de arquitectura:**
 
-`[Insertar imagen: diagramas/arquitectura.png]`
+![Diagrama de arquitectura en capas](arquitectura.png)
+**Capas:**
+
+- **Presentación (cliente web):** plantillas Blade con Bootstrap 5 y Chart.js para indicadores (ingresos vs. egresos, formas de pago contado/crédito, métricas operativas). El navegador envía interacciones asíncronas (HTTP/AJAX) gestionadas por Livewire.
+- **Aplicación y lógica de negocio (servidor Laravel 12):** enrutamiento, middleware de autenticación y control de acceso por roles (`admin`, `vendedor`, `deposito`) y componentes Livewire (paneles, ventas, compras, productos, clientes, proveedores, usuarios, deudas a proveedores y deudores). Cada componente coordina validaciones, cálculos (totales, saldos pendientes, entregas parciales) y eventos de interfaz sin recargar la página.
+- **Acceso a datos y persistencia:** Eloquent ORM y `DB::transaction()` para garantizar atomicidad en operaciones críticas (registrar o anular ventas y compras, actualizar stock, registrar entregas parciales a crédito), persistiendo en MySQL/MariaDB.
 
 **Justificación:** [por qué se eligió este estilo para este proyecto]
 
+- **Separación de responsabilidades:** aísla la presentación, las reglas de cada módulo (Livewire) y la persistencia (Eloquent), lo que facilita el mantenimiento y la incorporación de nuevos módulos, como cuentas por cobrar y por pagar con entregas parciales.
+- **Agilidad operativa sin SPA separada:** permite flujos rápidos en caja, compra, consulta de stock y registro de abonos mediante actualizaciones parciales del DOM, evitando mantener un frontend independiente (React/Vue) y una API aparte para un sistema de alcance unificado.
+- **Consistencia transaccional:** centralizar las reglas de stock, anulaciones y pagos/cobros en el servidor, con transacciones, reduce el riesgo de datos inconsistentes o saldos desactualizados ante cortes o errores de entrada.
 ---
 
 ## 2. Diagrama de clases de diseño
 
-`[Insertar imagen: diagramas/clases-diseno.png]`
+![Diagrama de clases de diseño](diagrama-clases.png)
+El diagrama representa la estructura orientada a objetos del sistema en Laravel 12 y Livewire: entidades del dominio, atributos, operaciones orientadas a la implementación y relaciones. Enfatiza las responsabilidades de cada clase y las reglas de negocio de inventario, transacciones y pagos a crédito.
 
-[Breve descripción de las clases principales, sus responsabilidades y relaciones. Indicar patrones de diseño aplicados dentro de este modelo, si corresponde.]
+**Clases principales:**
+
+- **Usuario (`User`):** cuentas que operan el sistema (`id`, `name`, `email`, `password`, `nivel`, `estado`). Verifica permisos por rol y gestiona la habilitación de la cuenta. Relación 1..\* con las cabeceras de ventas y compras que registra.
+- **Cliente:** compradores (`id`, `nombre`, `apellido`, `ci_ruc`, `telefono`, `estado`). Relación 1..\* con `CabeceraVenta`; permite consultar operaciones a crédito y saldos pendientes.
+- **Proveedor:** quienes abastecen mercadería (`id`, `nombre`, `ruc`, `telefono`, `estado`). Relación 1..\* con `CabeceraCompra`; permite consultar deudas pendientes.
+- **Producto:** artículos comercializados (`id`, `codigo`, `nombre`, `stock`, `precio`, `oferta`, `impuesto`, `categoria_id`, `marca_id`, `estado`). Métodos de dominio `aumentarStock()` y `descontarStock()`, ejecutados dentro de transacciones. Relación 1..\* con los detalles de venta y compra.
+- **CabeceraVenta / DetalleVenta:** la cabecera agrupa los datos generales (`id`, `tipo_pago`, `clientes_id`, `usuario_id`, `estado`, `created_at`) con `calcularTotal()` y `anular()` (revierte el stock). El detalle modela cada línea (`cantidad`, `precio_unitario`) y calcula su subtotal.
+- **CabeceraCompra / DetalleCompra:** igual estructura para el ingreso de mercadería, con modalidad contado o crédito.
+- **Entregas parciales (crédito):** asociadas a la cabecera de una venta o compra con `tipo_pago = 'credito'` (`id`, referencia a la cabecera, `usuario_id`, `monto`, `tipo_pago`, `observacion`, `estado`). Permiten calcular el saldo pendiente (`total − suma de entregas activas`) sin perder el historial de abonos.
+
+**Patrones aplicados en este modelo:** Active Record (Eloquent) en las clases de modelo, y componentes Livewire que coordinan la interacción reactiva manteniendo separada la vista Blade de las operaciones de estado y persistencia (ver sección 6).
+
 
 ---
 
@@ -203,6 +224,7 @@ Las pantallas corresponden al **prototipo navegable y funcional** del sistema (B
 
 ## 6. Patrones de diseño aplicados
 
+
 | Patrón | Dónde se aplica | Por qué |
 |---|---|---|
 | MVC adaptado con componentes Livewire | Toda la estructura de Laravel 12: rutas/controladores o vistas Blade, componentes Livewire y modelos Eloquent | Separa la presentación (Blade + Bootstrap 5) de la lógica y la persistencia, y permite actualizar partes de la interfaz sin recargar la página |
@@ -213,6 +235,8 @@ Las pantallas corresponden al **prototipo navegable y funcional** del sistema (B
 | Guard / Middleware (RBAC) | Acceso a rutas y módulos según la sesión y el rol (`admin`, `vendedor`, `deposito`) | Restringe acciones sensibles a los perfiles autorizados y protege la integridad operativa |
 
 ---
+
+
 
 
 
